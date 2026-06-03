@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>洋酒进销存框架梳理</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d7deea;
+      --panel: #ffffff;
+      --bg: #f5f7fb;
+      --blue: #2457c5;
+      --green: #0f8b6f;
+      --amber: #b56a14;
+      --soft-blue: #eaf1ff;
+      --soft-green: #e8f6f2;
+      --soft-amber: #fff4e3;
+      --shadow: 0 10px 28px rgba(23, 32, 51, .08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+    }
+
+    header {
+      background: linear-gradient(135deg, #14213d 0%, #2457c5 70%, #0f8b6f 100%);
+      color: white;
+      padding: 34px 42px 30px;
+    }
+
+    header h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      letter-spacing: 0;
+    }
+
+    header p {
+      margin: 0;
+      max-width: 920px;
+      color: rgba(255,255,255,.86);
+      font-size: 15px;
+    }
+
+    main {
+      padding: 28px 42px 48px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .tag {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    section {
+      margin-top: 24px;
+    }
+
+    h2 {
+      font-size: 19px;
+      margin: 0 0 14px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric b {
+      display: block;
+      font-size: 26px;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .lanes {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(105px, 1fr));
+      gap: 8px;
+    }
+
+    .lane {
+      min-height: 70px;
+      padding: 12px 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .lane strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .lane small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .phase-list {
+      position: sticky;
+      top: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .phase {
+      padding: 9px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--ink);
+      background: #f7f9fd;
+      border: 1px solid #e8edf5;
+    }
+
+    .phase:last-child { margin-bottom: 0; }
+
+    .steps {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 42px 190px 1fr;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #edf1f7;
+      align-items: center;
+    }
+
+    .step:last-child { border-bottom: 0; }
+
+    .num {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--soft-blue);
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .owner {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .route {
+      font-size: 15px;
+    }
+
+    .route b {
+      color: var(--ink);
+    }
+
+    .note {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--soft-amber);
+      color: var(--amber);
+      vertical-align: 1px;
+    }
+
+    .visual {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      overflow: auto;
+    }
+
+    .reference-flow {
+      display: block;
+      min-width: 1280px;
+      width: 100%;
+      height: auto;
+      background: #fff;
+    }
+
+    .swimlane-chart {
+      position: relative;
+      min-width: 1320px;
+      height: 650px;
+      background: #fff;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .chart-legend {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      z-index: 6;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 4px 8px;
+      background: rgba(255,255,255,.92);
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-blue { background: var(--blue); }
+    .dot-green { background: var(--green); }
+    .dot-amber { background: var(--amber); }
+    .dot-gray { background: #8a98ad; }
+
+    .swimlane-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+    }
+
+    .swimlane-grid > div {
+      border-right: 1px solid #d7deea;
+      background: #fff;
+    }
+
+    .swimlane-grid > div:nth-child(even) {
+      background: #eef6ff;
+    }
+
+    .swimlane-grid > div:last-child {
+      border-right: 0;
+    }
+
+    .lane-head {
+      position: absolute;
+      top: 16px;
+      z-index: 2;
+      width: 140px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .phase-band {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      z-index: 2;
+      height: 34px;
+      padding: 7px 12px;
+      background: rgba(255,255,255,.94);
+      border: 1px solid #d7deea;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .phase-band strong {
+      margin-right: 12px;
+      color: #344054;
+      font-size: 13px;
+    }
+
+    .flow-node {
+      position: absolute;
+      z-index: 5;
+      width: 114px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+      background: #fff;
+      border: 1.5px solid var(--blue);
+      border-radius: 6px;
+      box-shadow: 0 5px 12px rgba(23,32,51,.09);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    .flow-node.wide { width: 142px; }
+    .flow-node.decision {
+      background: #fffaf0;
+      border-color: var(--amber);
+    }
+    .flow-node.system {
+      background: #f3f8ff;
+    }
+
+    .connector {
+      position: absolute;
+      z-index: 7;
+      background: var(--blue);
+    }
+
+    .connector.green { background: var(--green); }
+    .connector.amber { background: var(--amber); }
+    .connector.gray { background: #8a98ad; }
+    .connector.dashed {
+      height: 0;
+      background: transparent;
+      border-top: 1.5px dashed currentColor;
+      color: #8a98ad;
+    }
+    .connector.dashed-v {
+      width: 0;
+      background: transparent;
+      border-left: 1.5px dashed currentColor;
+      color: #8a98ad;
+    }
+
+    .h { height: 1.5px; }
+    .v { width: 1.5px; }
+
+    .arrow-right::after,
+    .arrow-left::after,
+    .arrow-down::after,
+    .arrow-up::after {
+      content: "";
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+
+    .arrow-right::after {
+      right: -7px;
+      top: -3px;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+
+    .arrow-left::after {
+      left: -7px;
+      top: -3px;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      clip-path: polygon(100% 0, 0 50%, 100% 100%);
+    }
+
+    .arrow-down::after {
+      left: -3px;
+      bottom: -7px;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    .arrow-up::after {
+      left: -3px;
+      top: -7px;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      clip-path: polygon(50% 0, 0 100%, 100% 100%);
+    }
+
+    .blue { color: var(--blue); }
+    .green { color: var(--green); }
+    .amber { color: var(--amber); }
+    .gray { color: #8a98ad; }
+
+    .connector.blue.arrow-right::after { border-left-color: var(--blue); }
+    .connector.blue.arrow-left::after { border-right-color: var(--blue); }
+    .connector.blue.arrow-down::after { border-top-color: var(--blue); }
+    .connector.blue.arrow-up::after { border-bottom-color: var(--blue); }
+    .connector.green.arrow-right::after { border-left-color: var(--green); }
+    .connector.green.arrow-left::after { border-right-color: var(--green); }
+    .connector.green.arrow-down::after { border-top-color: var(--green); }
+    .connector.green.arrow-up::after { border-bottom-color: var(--green); }
+    .connector.amber.arrow-right::after { border-left-color: var(--amber); }
+    .connector.amber.arrow-left::after { border-right-color: var(--amber); }
+    .connector.amber.arrow-down::after { border-top-color: var(--amber); }
+    .connector.amber.arrow-up::after { border-bottom-color: var(--amber); }
+    .connector.gray.arrow-right::after { border-left-color: #8a98ad; }
+    .connector.gray.arrow-left::after { border-right-color: #8a98ad; }
+    .connector.gray.arrow-down::after { border-top-color: #8a98ad; }
+    .connector.gray.arrow-up::after { border-bottom-color: #8a98ad; }
+    .connector.blue::after { background: var(--blue); }
+    .connector.green::after { background: var(--green); }
+    .connector.amber::after { background: var(--amber); }
+    .connector.gray::after { background: #8a98ad; }
+
+    .line-label {
+      position: absolute;
+      z-index: 4;
+      padding: 1px 4px;
+      background: rgba(255,255,255,.9);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .line-label.blue { color: var(--blue); }
+    .line-label.green { color: var(--green); }
+    .line-label.amber { color: var(--amber); }
+    .line-label.gray { color: #667085; }
+    }
+
+    .nodes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .node-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .node-card h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+
+    .node-card ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer {
+      padding: 0 42px 34px;
+      max-width: 1480px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      header, main, footer { padding-left: 18px; padding-right: 18px; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow { grid-template-columns: 1fr; }
+      .phase-list { position: static; }
+      .step { grid-template-columns: 38px 1fr; }
+      .owner { grid-column: 2; }
+      .route { grid-column: 2; }
+      .nodes { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>洋酒进销存框架梳理</h1>
+  </header>
+
+  <main>
+    <div class="meta">
+      <span class="tag">来源：洋酒进销存框架梳理.vsdx</span>
+      <span class="tag">页面：页-1</span>
+      <span class="tag">解析日期：2026-06-02</span>
+      <span class="tag">格式：HTML 可视化整理版</span>
+    </div>
+
+    <section>
+      <div class="summary-grid">
+        <div class="metric"><b>9</b><span>业务/系统泳道</span></div>
+        <div class="metric"><b>21</b><span>主流程步骤</span></div>
+        <div class="metric"><b>3</b><span>关键协同：LLG、SAP-MM、SAP-SD</span></div>
+        <div class="metric"><b>2</b><span>关键分支：核验异常、保税转储</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>泳道角色</h2>
+      <div class="lanes">
+        <div class="lane"><strong>总经理</strong><small>最终审批</small></div>
+        <div class="lane"><strong>财务BP</strong><small>财务审核</small></div>
+        <div class="lane"><strong>采购部门负责人</strong><small>采购审核</small></div>
+        <div class="lane"><strong>采购部门</strong><small>金额填写、采购执行、税费处理</small></div>
+        <div class="lane"><strong>需求部门</strong><small>采购需求发起、库存调查</small></div>
+        <div class="lane"><strong>LLG</strong><small>海外备货、清关、商检</small></div>
+        <div class="lane"><strong>仓储物流</strong><small>验收入库</small></div>
+        <div class="lane"><strong>SAP-MM</strong><small>采购订单、收货、报表</small></div>
+        <div class="lane"><strong>SAP-SD</strong><small>ZSD015 出库数据</small></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>流程总览</h2>
+      <div class="flow">
+        <aside class="phase-list">
+          <div class="phase">1. 需求提出与库存判断</div>
+          <div class="phase">2. 采购金额填写与审批</div>
+          <div class="phase">3. 执行采购与 SAP-MM 订单</div>
+          <div class="phase">4. LLG 海外履约与清关</div>
+          <div class="phase">5. 税费、验收入库、收货</div>
+          <div class="phase">6. SAP-SD 出库汇入报表</div>
+        </aside>
+        <div class="steps">
+          <div class="step"><div class="num">1</div><div class="owner">需求部门</div><div class="route"><b>开始</b> → 提出采购需求</div></div>
+          <div class="step"><div class="num">2</div><div class="owner">需求部门</div><div class="route"><b>提出采购需求</b> → 库存调查</div></div>
+          <div class="step"><div class="num">3</div><div class="owner">需求部门 → 采购部门</div><div class="route"><b>库存调查</b> → 填写预估金额</div></div>
+          <div class="step"><div class="num">4</div><div class="owner">采购部门 → 采购部门负责人</div><div class="route"><b>填写预估金额</b> → 采购负责人审核</div></div>
+          <div class="step"><div class="num">5</div><div class="owner">采购部门负责人 → 财务BP</div><div class="route"><b>采购负责人审核</b> → 财务BP审核</div></div>
+          <div class="step"><div class="num">6</div><div class="owner">财务BP → 总经理</div><div class="route"><b>财务BP审核</b> → 总经理审批</div></div>
+          <div class="step"><div class="num">7</div><div class="owner">总经理 → 采购部门</div><div class="route"><b>总经理审批</b> → 汇总生成采购需求报表</div></div>
+          <div class="step"><div class="num">8</div><div class="owner">采购部门</div><div class="route"><b>汇总生成采购需求报表</b> → 执行采购</div></div>
+          <div class="step"><div class="num">9</div><div class="owner">采购部门 → SAP-MM</div><div class="route"><b>执行采购</b> → SAP生成采购订单</div></div>
+          <div class="step"><div class="num">10</div><div class="owner">SAP-MM</div><div class="route"><b>SAP生成采购订单</b> → 收货</div></div>
+          <div class="step"><div class="num">11</div><div class="owner">LLG</div><div class="route"><b>国外酒厂安排生产和备货</b> → 酒厂办理出口单据&安排国际航运/海运</div></div>
+          <div class="step"><div class="num">12</div><div class="owner">LLG</div><div class="route"><b>出口单据&国际航运/海运</b> → 货物到港换单+供应链发起合同流程</div></div>
+          <div class="step"><div class="num">13</div><div class="owner">LLG</div><div class="route"><b>货物到港换单</b> → 海关申报</div></div>
+          <div class="step"><div class="num">14</div><div class="owner">LLG</div><div class="route"><b>海关申报</b> → 海关&商检检验</div></div>
+          <div class="step"><div class="num">15</div><div class="owner">LLG</div><div class="route"><b>海关&商检检验</b> → 海关申报 <span class="note">核检异常/扣货</span></div></div>
+          <div class="step"><div class="num">16</div><div class="owner">LLG → 采购部门</div><div class="route"><b>海关&商检检验</b> → 缴纳关税/消费税/增值税 <span class="note">核验通过</span></div></div>
+          <div class="step"><div class="num">17</div><div class="owner">LLG → 仓储物流</div><div class="route"><b>海关&商检检验</b> → 验收入库 <span class="note">核检通过</span></div></div>
+          <div class="step"><div class="num">18</div><div class="owner">仓储物流 → SAP-MM</div><div class="route"><b>验收入库</b> → 收货</div></div>
+          <div class="step"><div class="num">19</div><div class="owner">采购部门 → SAP-MM</div><div class="route"><b>缴纳关税/消费税/增值税</b> → 收货 <span class="note">转储，保税仓至非保税仓</span></div></div>
+          <div class="step"><div class="num">20</div><div class="owner">SAP-MM</div><div class="route"><b>收货</b> → 进销存报表</div></div>
+          <div class="step"><div class="num">21</div><div class="owner">SAP-SD</div><div class="route"><b>ZSD015出库</b> → 进销存报表</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>泳道可视化</h2>
+      <div class="visual">
+        <svg class="reference-flow" viewBox="0 0 1500 980" role="img" aria-label="洋酒进销存泳道流程图">
+          <defs>
+            <marker id="arrowBlack" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#111827"/>
+            </marker>
+            <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#3b9b61"/>
+            </marker>
+            <marker id="arrowRed" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#e05757"/>
+            </marker>
+            <marker id="arrowGray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#9aa4b2"/>
+            </marker>
+            <filter id="nodeShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#101828" flood-opacity=".08"/>
+            </filter>
+            <style>
+              .rf-border { fill: #fff; stroke: #b8cdfb; stroke-width: 2; }
+              .rf-lane { stroke: #111827; stroke-width: 1.6; }
+              .rf-head { fill: #f8fafc; stroke: #111827; stroke-width: 1.6; }
+              .rf-head-blue { fill: #dce2f6; stroke: #111827; stroke-width: 1.6; }
+              .rf-head-purple { fill: #e6dcfa; stroke: #111827; stroke-width: 1.6; }
+              .rf-head-yellow { fill: #fff3cf; stroke: #111827; stroke-width: 1.6; }
+              .rf-title { font: 700 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #111827; }
+              .rf-node { fill: #f3f6fb; stroke: #111827; stroke-width: 1.5; filter: url(#nodeShadow); }
+              .rf-node-blue { fill: #d8def5; stroke: none; filter: url(#nodeShadow); }
+              .rf-node-purple { fill: #8266ca; stroke: none; filter: url(#nodeShadow); }
+              .rf-node-yellow { fill: #fff0c2; stroke: none; filter: url(#nodeShadow); }
+              .rf-node-green { fill: #4d9b62; stroke: none; filter: url(#nodeShadow); }
+              .rf-cyl { fill: #e9f8e9; stroke: #111827; stroke-width: 1.5; stroke-dasharray: 4 3; filter: url(#nodeShadow); }
+              .rf-text { font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #111827; }
+              .rf-white-text { font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #fff; }
+              .rf-line { fill: none; stroke: #111827; stroke-width: 1.6; marker-end: url(#arrowBlack); stroke-linejoin: round; }
+              .rf-dashed { fill: none; stroke: #111827; stroke-width: 1.5; stroke-dasharray: 5 5; marker-end: url(#arrowBlack); stroke-linejoin: round; }
+              .rf-green { fill: none; stroke: #3b9b61; stroke-width: 1.7; marker-end: url(#arrowGreen); stroke-linejoin: round; }
+              .rf-red { fill: none; stroke: #e05757; stroke-width: 1.5; stroke-dasharray: 5 5; marker-end: url(#arrowRed); stroke-linejoin: round; }
+              .rf-gray { fill: none; stroke: #9aa4b2; stroke-width: 1.4; stroke-dasharray: 5 5; marker-end: url(#arrowGray); stroke-linejoin: round; }
+              .rf-yellow-dashed { fill: none; stroke: #e2b33b; stroke-width: 1.5; stroke-dasharray: 5 5; marker-end: url(#arrowGray); stroke-linejoin: round; }
+              .rf-label { font: 700 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+              .rf-green-label { fill: #2c8a55; }
+              .rf-red-label { fill: #d94b4b; }
+              .rf-blue-label { fill: #3167c9; }
+              .rf-gray-label { fill: #667085; }
+              .rf-legend-text { font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #475467; }
+            </style>
+          </defs>
+
+          <rect class="rf-border" x="18" y="18" width="1464" height="928" rx="2"/>
+          <rect class="rf-head" x="18" y="18" width="486" height="54"/>
+          <rect class="rf-head-blue" x="504" y="18" width="162" height="54"/>
+          <rect class="rf-head" x="666" y="18" width="162" height="54"/>
+          <rect class="rf-head-purple" x="828" y="18" width="162" height="54"/>
+          <rect class="rf-head-yellow" x="990" y="18" width="492" height="54"/>
+          <line class="rf-lane" x1="18" y1="72" x2="1482" y2="72"/>
+          <line class="rf-lane" x1="180" y1="18" x2="180" y2="946"/>
+          <line class="rf-lane" x1="342" y1="18" x2="342" y2="946"/>
+          <line class="rf-lane" x1="504" y1="18" x2="504" y2="946"/>
+          <line class="rf-lane" x1="666" y1="18" x2="666" y2="946"/>
+          <line class="rf-lane" x1="828" y1="18" x2="828" y2="946"/>
+          <line class="rf-lane" x1="990" y1="18" x2="990" y2="946"/>
+          <line class="rf-lane" x1="1152" y1="18" x2="1152" y2="946"/>
+          <line class="rf-lane" x1="1314" y1="18" x2="1314" y2="946"/>
+
+          <text class="rf-title" x="99" y="52" text-anchor="middle">需求部门</text>
+          <text class="rf-title" x="261" y="52" text-anchor="middle">采购部门</text>
+          <text class="rf-title" x="423" y="52" text-anchor="middle">采购负责人</text>
+          <text class="rf-title" x="585" y="52" text-anchor="middle">财务BP</text>
+          <text class="rf-title" x="747" y="52" text-anchor="middle">总经理</text>
+          <text class="rf-title" x="909" y="52" text-anchor="middle">LLG</text>
+          <text class="rf-title" x="1071" y="52" text-anchor="middle">仓储物流</text>
+          <text class="rf-title" x="1233" y="52" text-anchor="middle">SAP-MM</text>
+          <text class="rf-title" x="1395" y="52" text-anchor="middle">SAP-SD</text>
+
+          <rect class="rf-node" x="61" y="105" width="88" height="58" rx="5"/><text class="rf-text" x="105" y="139" text-anchor="middle">开始</text>
+          <rect class="rf-node" x="54" y="255" width="102" height="58" rx="5"/><text class="rf-text" x="105" y="289" text-anchor="middle">提出采购需求</text>
+          <rect class="rf-node" x="54" y="405" width="102" height="58" rx="5"/><text class="rf-text" x="105" y="439" text-anchor="middle">库存调查</text>
+
+          <rect class="rf-node" x="216" y="255" width="102" height="58" rx="5"/><text class="rf-text" x="267" y="289" text-anchor="middle">填写预估金额</text>
+          <rect class="rf-node" x="378" y="255" width="102" height="58" rx="5"/><text class="rf-text" x="429" y="289" text-anchor="middle">采购负责人审核</text>
+          <rect class="rf-node" x="540" y="255" width="102" height="58" rx="5"/><text class="rf-text" x="591" y="289" text-anchor="middle">财务BP审核</text>
+          <rect class="rf-node" x="702" y="255" width="102" height="58" rx="5"/><text class="rf-text" x="753" y="289" text-anchor="middle">总经理审批</text>
+
+          <rect class="rf-node" x="216" y="515" width="102" height="64" rx="5"/>
+          <text class="rf-text" x="267" y="541" text-anchor="middle">汇总生成采购</text><text class="rf-text" x="267" y="561" text-anchor="middle">需求报表</text>
+          <path class="rf-cyl" d="M216 635 H318 V687 C318 704 216 704 216 687 Z"/>
+          <ellipse class="rf-cyl" cx="267" cy="635" rx="51" ry="15"/>
+          <text class="rf-text" x="267" y="675" text-anchor="middle">执行采购</text>
+
+          <rect class="rf-node-blue" x="864" y="105" width="102" height="58" rx="5"/>
+          <text class="rf-text" x="915" y="129" text-anchor="middle">国外酒厂安排</text><text class="rf-text" x="915" y="149" text-anchor="middle">生产和备货</text>
+          <rect class="rf-node-blue" x="864" y="255" width="102" height="58" rx="5"/>
+          <text class="rf-text" x="915" y="279" text-anchor="middle">出口单据</text><text class="rf-text" x="915" y="299" text-anchor="middle">国际航运/海运</text>
+          <rect class="rf-node-blue" x="864" y="405" width="102" height="58" rx="5"/>
+          <text class="rf-text" x="915" y="429" text-anchor="middle">到港换单</text><text class="rf-text" x="915" y="449" text-anchor="middle">发起合同流程</text>
+          <rect class="rf-node-purple" x="850" y="645" width="102" height="58" rx="5"/><text class="rf-white-text" x="901" y="679" text-anchor="middle">海关申报</text>
+          <rect class="rf-node-purple" x="850" y="805" width="102" height="58" rx="5"/><text class="rf-white-text" x="901" y="839" text-anchor="middle">海关&amp;商检核验</text>
+
+          <rect class="rf-node" x="202" y="805" width="112" height="58" rx="5"/>
+          <text class="rf-text" x="258" y="829" text-anchor="middle">缴纳关税/消费税/</text><text class="rf-text" x="258" y="849" text-anchor="middle">增值税</text>
+          <rect class="rf-node-yellow" x="1044" y="715" width="102" height="58" rx="5"/><text class="rf-text" x="1095" y="749" text-anchor="middle">验收入库</text>
+          <rect class="rf-node-yellow" x="1188" y="635" width="102" height="58" rx="5"/>
+          <text class="rf-text" x="1239" y="659" text-anchor="middle">SAP生成采购订</text><text class="rf-text" x="1239" y="679" text-anchor="middle">单</text>
+          <rect class="rf-node-yellow" x="1188" y="775" width="102" height="58" rx="5"/><text class="rf-text" x="1239" y="809" text-anchor="middle">收货</text>
+          <rect class="rf-node-green" x="1188" y="890" width="102" height="58" rx="5"/><text class="rf-white-text" x="1239" y="924" text-anchor="middle">进销存报表</text>
+          <rect class="rf-node-yellow" x="1354" y="545" width="102" height="58" rx="5"/><text class="rf-text" x="1405" y="579" text-anchor="middle">ZSD015出库</text>
+
+          <path class="rf-line" d="M105 163 V255"/>
+          <path class="rf-line" d="M105 313 V405"/>
+          <path class="rf-line" d="M156 434 H186 V284 H216"/>
+          <path class="rf-line" d="M318 284 H378"/>
+          <path class="rf-line" d="M480 284 H540"/>
+          <path class="rf-line" d="M642 284 H702"/>
+          <path class="rf-line" d="M753 313 V410 H267 V515"/>
+          <path class="rf-line" d="M267 579 V635"/>
+          <path class="rf-line" d="M318 664 H1188"/>
+          <text class="rf-label rf-blue-label" x="620" y="655" text-anchor="middle">执行采购，生成采购订单</text>
+          <path class="rf-line" d="M1239 693 V775"/>
+          <path class="rf-line" d="M1239 833 V890"/>
+
+          <path class="rf-dashed" d="M915 163 V255"/>
+          <path class="rf-dashed" d="M915 313 V405"/>
+          <path class="rf-dashed" d="M915 463 V645"/>
+          <path class="rf-green" style="stroke-dasharray:5 5;" d="M1239 635 V435 H966"/>
+          <text class="rf-label rf-blue-label" x="1110" y="420" text-anchor="middle">SAP订单触发海外履约</text>
+
+          <path class="rf-line" d="M901 703 V805"/>
+          <path class="rf-red" d="M850 834 H790 V674 H850"/>
+          <text class="rf-label rf-red-label" x="782" y="756" text-anchor="end">核验异常/扣货：回到申报</text>
+
+          <path class="rf-green" d="M850 834 H314"/>
+          <text class="rf-label rf-green-label" x="590" y="823" text-anchor="middle">核验通过</text>
+          <path class="rf-line" d="M952 834 H1008 V744 H1044"/>
+          <text class="rf-label rf-gray-label" x="1014" y="822">核验通过</text>
+          <path class="rf-green" d="M314 850 V900 H1168 V804 H1188"/>
+          <text class="rf-label rf-green-label" x="760" y="890" text-anchor="middle">转出，保税仓至非保税仓</text>
+          <path class="rf-green" d="M1146 744 H1168 V804 H1188"/>
+
+          <path class="rf-yellow-dashed" d="M1405 603 V919 H1290"/>
+          <text class="rf-label" x="1372" y="760" text-anchor="middle">ZSD015出库数据汇入报表</text>
+        </svg>
+      </div>
+    </section>
+
+    <section>
+      <h2>按泳道归类的关键节点</h2>
+      <div class="nodes">
+        <div class="node-card"><h3>需求部门</h3><ul><li>开始</li><li>提出采购需求</li><li>库存调查</li></ul></div>
+        <div class="node-card"><h3>审批链路</h3><ul><li>采购负责人审核</li><li>财务BP审核</li><li>总经理审批</li></ul></div>
+        <div class="node-card"><h3>采购部门</h3><ul><li>填写预估金额</li><li>汇总生成采购需求报表</li><li>执行采购</li><li>缴纳关税/消费税/增值税</li></ul></div>
+        <div class="node-card"><h3>LLG</h3><ul><li>国外酒厂安排生产和备货</li><li>出口单据与国际航运/海运</li><li>到港换单与合同流程</li><li>海关申报</li><li>海关&商检检验</li></ul></div>
+        <div class="node-card"><h3>仓储物流</h3><ul><li>验收入库</li></ul></div>
+        <div class="node-card"><h3>SAP</h3><ul><li>SAP-MM：采购订单、收货、进销存报表</li><li>SAP-SD：ZSD015 出库</li></ul></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    备注：此页面基于 Visio 文件内部 XML 和业务语义整理。同名“审核”节点已按角色拆分，方便后续转 PRD、流程 SOP 或系统需求。
+  </footer>
+</body>
+</html>
